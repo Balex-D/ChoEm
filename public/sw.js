@@ -1,5 +1,5 @@
 // Never put authenticated API responses or invitation URLs in Cache Storage.
-const CACHE = "cho-em-v28-sharing-controls";
+const CACHE = "cho-em-v31";
 const ASSETS = [
   "./",
   "./index.html",
@@ -38,7 +38,6 @@ const ASSETS = [
   "/js/features/connections/connection-code.js",
   "/js/features/connections/qr-scanner.js",
   "/js/features/connections/invite-dialog.js",
-  "/js/features/connections/shared-view.js",
   "/js/features/connections/shared-details.js",
   "/js/features/connections/companion-dashboard.js",
   "/js/features/connections/partner-message.js",

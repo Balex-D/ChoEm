@@ -1,5 +1,3 @@
-import { analyzeHistory } from "/shared/cycle/history-analysis.js";
-
 const escape = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -10,9 +8,9 @@ const escape = (value) =>
   );
 
 export function createHistoryAnalysis(
-  state,
+  report,
   today,
-  { expanded = false, range = "3m" } = {},
+  { expanded = false } = {},
 ) {
   const section = document.createElement("section");
   section.className = "card history-analysis";
@@ -22,7 +20,6 @@ export function createHistoryAnalysis(
   button.onclick = () => {
     const opening = result.hidden;
     if (opening) {
-      const report = analyzeHistory(state, today, range);
       const list = (title, items) =>
         `<div class="history-analysis-group"><h3>${title}</h3><ul>${items.map((item) => `<li>${escape(item)}</li>`).join("")}</ul></div>`;
       result.innerHTML = `<p class="history-analysis-basis">Khoảng thống kê: ${escape(report.range.label)} · Chỉ dùng số ngày hành kinh đã xác nhận; nhật ký được tính độc lập với các kỳ kinh.</p>${list("Số liệu nổi bật", report.highlights.length ? report.highlights : ["Chưa đủ dữ liệu thực tế để tổng hợp số ngày."])}${list("Thay đổi gần đây", report.changes)}${

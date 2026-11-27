@@ -1,4 +1,28 @@
 const displayDate = (day) => (day ? day.split("-").reverse().join("/") : "--");
+const formatError = new Intl.NumberFormat("vi-VN", {
+  maximumFractionDigits: 1,
+});
+
+export function renderCycleForecast(forecast, lastPeriodStart, today) {
+  const { cycleSamples, periodSamples, range, evaluation } = forecast;
+  if (!lastPeriodStart) return "";
+  const windowText = range
+    ? `<p>Khoảng ngày bắt đầu dự kiến: <strong>${displayDate(range.start)}${range.start === range.end ? "" : ` – ${displayDate(range.end)}`}</strong>. Khoảng này dựa trên chu kỳ ngắn nhất và dài nhất trong các mẫu gần đây.</p>`
+    : "<p>Cần ít nhất 3 chu kỳ đã ghi nhận để hiển thị khoảng ngày dự kiến.</p>";
+  const sampleText = [
+    cycleSamples
+      ? `${cycleSamples} mẫu độ dài chu kỳ`
+      : "Chu kỳ mặc định 28 ngày · 0 mẫu",
+    periodSamples
+      ? `${periodSamples} kỳ có ngày kết thúc đã xác nhận`
+      : "Thời gian hành kinh mặc định 5 ngày · 0 mẫu",
+  ].join(" • ");
+  const evaluationText = evaluation
+    ? `<p>Thử lại trên ${evaluation.comparisons} kỳ trước. Sai số trung bình của ngày bắt đầu là <strong>${formatError.format(evaluation.averageError)} ngày</strong> với trung bình và <strong>${formatError.format(evaluation.medianError)} ngày</strong> với trung vị. Có ${evaluation.insideRange}/${evaluation.comparisons} kỳ bắt đầu trong khoảng dự kiến khi thử lại.</p><p>Mỗi lần thử chỉ dùng tối đa 6 chu kỳ trước đó. Các số liệu này mô tả lịch sử đã ghi nhận.</p>`
+    : "<p>Cần ít nhất 4 chu kỳ đã ghi nhận để thử dự báo trên lịch sử.</p>";
+  return `<section class="cycle-analysis-notices" aria-label="Cơ sở dự báo kỳ kinh">${windowText}<p>${sampleText}.</p>${range && range.end < today ? "<p>Khoảng dự kiến đã qua theo lịch sử hiện có.</p>" : ""}<details><summary>So sánh sai số trên lịch sử</summary>${evaluationText}</details></section>`;
+}
+
 export function renderCycleOverview(a) {
   return `<div class="stat-grid analysis-stats">${[
     [
@@ -31,29 +55,4 @@ export function renderCycleNotices(a, { rangeScoped = false } = {}) {
   return messages.length
     ? `<div class="cycle-analysis-notices">${messages.map((message) => `<p>${message}</p>`).join("")}</div>`
     : "";
-}
-export function renderCycleCharts(a, { rangeLabel } = {}) {
-  const chart = (title, rows, average) => {
-    if (!rows.length)
-      return `<section class="card analysis-chart"><h3>${title}</h3><p>Chưa đủ dữ liệu. Em tiếp tục ghi nhận những kỳ kinh thực tế nhé.</p></section>`;
-    const maximum =
-      Math.max(...rows.map((row) => row.value), average || 0) * 1.2;
-    const chartWidth = Math.max(400, rows.length * 54 + 100);
-    const plotHeight = 140,
-      width = (chartWidth - 100) / rows.length;
-    const caption = rangeLabel
-      ? `${rows.length} mẫu trong khoảng ${rangeLabel.toLowerCase()} · Ngày bắt đầu trên trục ngang. Kéo ngang để xem thêm.`
-      : "Tối đa 6 mẫu gần nhất · Ngày bắt đầu trên trục ngang.";
-    const averageY = 165 - (average / maximum) * plotHeight;
-    return `<section class="card analysis-chart"><h3>${title}</h3><div class="analysis-chart-scroll"><svg viewBox="0 0 ${chartWidth} 220" width="${chartWidth}" role="img" aria-label="${title}, đơn vị ngày"><line x1="45" y1="25" x2="45" y2="165" stroke="currentColor"/><line x1="45" y1="165" x2="${chartWidth - 35}" y2="165" stroke="currentColor"/><text x="4" y="18">Số ngày</text><text x="21" y="169">0</text><text x="12" y="37">${Math.ceil(maximum)}</text>${rows
-      .map((row, i) => {
-        const height = (row.value / maximum) * plotHeight;
-        const x = 55 + i * width;
-        return `<rect x="${x}" y="${165 - height}" width="${width - 12}" height="${height}" rx="4" fill="#dfa2b7"/><text text-anchor="middle" x="${x + (width - 12) / 2}" y="${158 - height}">${row.value}</text><text text-anchor="middle" x="${x + (width - 12) / 2}" y="187">${row.start.slice(5).split("-").reverse().join("/")}</text>`;
-      })
-      .join(
-        "",
-      )}${average !== null ? `<line x1="45" y1="${averageY}" x2="${chartWidth - 35}" y2="${averageY}" stroke="#795789" stroke-dasharray="5 4"/><text x="45" y="213">Trung bình: ${average} ngày</text>` : ""}</svg></div><p>${caption}</p></section>`;
-  };
-  return `<div class="cycle-analysis-charts">${chart("Độ dài chu kỳ", a.cycles, a.averageCycleLength)}${chart("Số ngày hành kinh", a.completed, a.averagePeriodLength)}</div>`;
 }

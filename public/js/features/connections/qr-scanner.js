@@ -86,10 +86,14 @@ export async function scanConnectionQR({ open, close, onScan }) {
       if (stopped) return;
       try {
         if (video.readyState >= 2 && video.videoWidth) {
-          canvas.width = Math.min(video.videoWidth, 800);
-          canvas.height = Math.round(
-            (video.videoHeight * canvas.width) / video.videoWidth,
+          const scale = Math.min(
+            1,
+            800 / Math.max(video.videoWidth, video.videoHeight),
           );
+          const width = Math.round(video.videoWidth * scale);
+          const height = Math.round(video.videoHeight * scale);
+          if (canvas.width !== width) canvas.width = width;
+          if (canvas.height !== height) canvas.height = height;
           context.drawImage(video, 0, 0, canvas.width, canvas.height);
           const frame = context.getImageData(0, 0, canvas.width, canvas.height);
           const result = globalThis.jsQR(

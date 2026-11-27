@@ -1,4 +1,4 @@
-import { analyzeCycles } from "./cycle-analysis.js";
+import { analyzeCycles, describeCycleForecast } from "./cycle-analysis.js";
 
 export const HISTORY_RANGES = [
   { key: "3m", label: "3 tháng", months: 3 },
@@ -142,5 +142,6 @@ export function analyzeHistory(state, today, rangeKey = "3m") {
     journalDays: entries.length,
     range,
     analysis,
+    forecast: describeCycleForecast(current),
   };
 }

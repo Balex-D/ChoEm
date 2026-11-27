@@ -17,8 +17,15 @@ const mean = (values) =>
     ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
     : null;
 
+const RECENT_SAMPLE_LIMIT = 6;
+const MIN_RANGE_SAMPLES = 3;
+
 // Only observed starts and explicitly completed periods are statistical evidence.
-export function analyzeCycles(state, today, { limit = 6 } = {}) {
+export function analyzeCycles(
+  state,
+  today,
+  { limit = RECENT_SAMPLE_LIMIT } = {},
+) {
   const starts = [...new Set(state.starts || [])]
     .filter((day) => validDay(day) && day <= today)
     .sort();
@@ -121,6 +128,51 @@ export function analyzeCycles(state, today, { limit = 6 } = {}) {
     cycleNotice,
     periodNotice,
     timingNotice,
+  };
+}
+export function describeCycleForecast(analysis) {
+  const { starts, cycles, completed, lastPeriodStart } = analysis;
+  const lengths = cycles.map(({ value }) => value);
+  const range =
+    lengths.length >= MIN_RANGE_SAMPLES
+      ? {
+          start: shiftDay(lastPeriodStart, Math.min(...lengths)),
+          end: shiftDay(lastPeriodStart, Math.max(...lengths)),
+        }
+      : null;
+
+  const history = starts
+    .slice(1)
+    .map((start, i) => daysBetween(starts[i], start));
+  let averageError = 0,
+    medianError = 0,
+    insideRange = 0;
+  for (let i = MIN_RANGE_SAMPLES; i < history.length; i++) {
+    const prior = history
+      .slice(Math.max(0, i - RECENT_SAMPLE_LIMIT), i)
+      .sort((a, b) => a - b);
+    const actual = history[i];
+    const middle = Math.floor(prior.length / 2);
+    const median = Math.round(
+      (prior[Math.floor((prior.length - 1) / 2)] + prior[middle]) / 2,
+    );
+    averageError += Math.abs(mean(prior) - actual);
+    medianError += Math.abs(median - actual);
+    if (actual >= prior[0] && actual <= prior.at(-1)) insideRange++;
+  }
+  const comparisons = Math.max(0, history.length - MIN_RANGE_SAMPLES);
+  return {
+    cycleSamples: lengths.length,
+    periodSamples: completed.length,
+    range,
+    evaluation: comparisons
+      ? {
+          comparisons,
+          averageError: averageError / comparisons,
+          medianError: medianError / comparisons,
+          insideRange,
+        }
+      : null,
   };
 }
 export function recordLocalForecast(

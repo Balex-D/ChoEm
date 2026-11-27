@@ -112,7 +112,7 @@ export function recoveryRoutes(db: Database, c: Config) {
     authenticate(db),
     limit(db, "delete-account", 5),
     async (req, res) => {
-      const { password, confirmation } = z
+      const { password } = z
         .object({
           password: z.string().max(128),
           confirmation: z.literal("XÓA TÀI KHOẢN"),

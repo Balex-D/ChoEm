@@ -51,7 +51,7 @@ export class Cloud {
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) void this.sync();
     });
-    this.timer = setInterval(() => {
+    setInterval(() => {
       if (!document.hidden) void this.sync();
     }, 30000);
   }
@@ -174,9 +174,13 @@ export class Cloud {
         ) {
           this.envelope = { ...remote, dirty: false };
           await this.storage.set("account:" + userId, this.envelope);
-          this.hooks.remote(clone(remote.state), {
-            refresh: !this.quietRefresh,
-          });
+          if (this.user?.id !== userId || this.suspended) return;
+          if (seq === this.sequence && this.hooks.canRefresh()) {
+            this.hooks.remote(clone(remote.state), {
+              refresh: !this.quietRefresh,
+            });
+            forecastsUpdated = false;
+          }
         }
       }
       this.changed(this.envelope.dirty ? "Chờ đồng bộ" : "Đã đồng bộ");

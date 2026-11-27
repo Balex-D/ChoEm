@@ -7,7 +7,6 @@ import { HttpError } from "../../common/errors.js";
 import { analyzeCycles } from "../../../../shared/cycle/cycle-analysis.js";
 // @ts-ignore Shared period lifecycle.
 import { resolvePeriods } from "../../../../shared/cycle/period-records.js";
-const vietnamToday = () => vietnamDay();
 export async function readState(q: Queryable, userId: string) {
   const {
     rows: [p],
@@ -60,20 +59,23 @@ export async function readState(q: Queryable, userId: string) {
     [userId],
   );
   state.intimacyDates = intimacy.map((row) => row.date);
-  const { rows: forecasts } = await q.query(
+  state.forecasts = await readForecasts(q, userId);
+  return {
+    state: resolvePeriods(state, vietnamDay()) as AppState,
+    revision: p.revision as number,
+  };
+}
+async function readForecasts(q: Queryable, userId: string) {
+  const { rows } = await q.query(
     "SELECT anchor_date::text AS anchor,expected_start::text AS start,expected_end::text AS end,issued_at FROM cycle_forecasts WHERE user_id=$1 ORDER BY anchor_date",
     [userId],
   );
-  state.forecasts = forecasts.map((row) => ({
+  return rows.map((row) => ({
     anchor: row.anchor,
     start: row.start,
     end: row.end,
     issuedAt: new Date(row.issued_at).toISOString(),
   }));
-  return {
-    state: resolvePeriods(state, vietnamDay()) as AppState,
-    revision: p.revision as number,
-  };
 }
 export async function getState(db: Database, userId: string) {
   return db.transaction(async (q) => {
@@ -81,25 +83,27 @@ export async function getState(db: Database, userId: string) {
       userId,
     ]);
     const current = await readState(q, userId);
-    await ensureForecast(q, userId, current.state);
-    return readState(q, userId);
+    if (await ensureForecast(q, userId, current.state))
+      current.state.forecasts = await readForecasts(q, userId);
+    return current;
   });
 }
 async function ensureForecast(q: Queryable, userId: string, state: AppState) {
   const today = vietnamDay();
   const analysis = analyzeCycles(state, today);
-  if (analysis.nextPeriodStart)
-    await q.query(
-      `INSERT INTO cycle_forecasts(user_id,anchor_date,expected_start,expected_end) VALUES($1,$2,$3,$4)
+  if (!analysis.nextPeriodStart) return false;
+  await q.query(
+    `INSERT INTO cycle_forecasts(user_id,anchor_date,expected_start,expected_end) VALUES($1,$2,$3,$4)
     ON CONFLICT(user_id,anchor_date) DO UPDATE SET expected_start=excluded.expected_start,expected_end=excluded.expected_end,issued_at=now()
     WHERE cycle_forecasts.expected_start<>excluded.expected_start OR cycle_forecasts.expected_end<>excluded.expected_end`,
-      [
-        userId,
-        analysis.lastPeriodStart,
-        analysis.nextPeriodStart,
-        analysis.nextPeriodEnd,
-      ],
-    );
+    [
+      userId,
+      analysis.lastPeriodStart,
+      analysis.nextPeriodStart,
+      analysis.nextPeriodEnd,
+    ],
+  );
+  return true;
 }
 export async function saveState(
   db: Database,
@@ -125,6 +129,17 @@ export async function saveState(
         "Dữ liệu đã thay đổi trên thiết bị khác. Hãy chọn bản muốn giữ.",
         await readState(q, userId),
       );
+    const paused = Boolean(
+      allowPause ? state.privacy.paused : profile.sharing_paused,
+    );
+    const intimacy = Boolean(
+      allowPause ? state.privacy.intimacy : profile.share_intimacy,
+    );
+    const intimacyEdit = Boolean(
+      allowPause
+        ? intimacy && state.privacy.intimacyEdit
+        : profile.companion_edit_intimacy,
+    );
     await q.query(
       `UPDATE profiles SET name=$2,share_cycle=$3,share_mood=$4,share_notes=$5,
        share_symptoms=$6,period_estimates=$7::jsonb,symptom_suggestions=$8::jsonb,
@@ -138,15 +153,9 @@ export async function saveState(
         state.privacy.symptoms,
         JSON.stringify(state.periodEstimates || {}),
         JSON.stringify(state.symptomSuggestions),
-        allowPause
-          ? Boolean(state.privacy.paused)
-          : Boolean(profile.sharing_paused),
-        allowPause
-          ? Boolean(state.privacy.intimacy)
-          : Boolean(profile.share_intimacy),
-        allowPause
-          ? Boolean(state.privacy.intimacy && state.privacy.intimacyEdit)
-          : Boolean(profile.companion_edit_intimacy),
+        paused,
+        intimacy,
+        intimacyEdit,
       ],
     );
     if (state.intimacyDates !== undefined) {
@@ -206,15 +215,11 @@ export async function saveState(
       [userId, state.starts],
     );
     await ensureForecast(q, userId, state);
-    const saved = await readState(q, userId);
     return {
       revision: revision + 1,
-      forecasts: saved.state.forecasts,
-      paused: saved.state.privacy.paused,
-      intimacyPermissions: {
-        intimacy: saved.state.privacy.intimacy,
-        intimacyEdit: saved.state.privacy.intimacyEdit,
-      },
+      forecasts: await readForecasts(q, userId),
+      paused,
+      intimacyPermissions: { intimacy, intimacyEdit },
     };
   });
 }

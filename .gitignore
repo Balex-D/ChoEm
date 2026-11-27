@@ -15,6 +15,10 @@ playwright-report/
 .env
 .env.*
 !.env.example
+*.key
+*.pem
+*.p12
+*.pfx
 
 # Netlify local metadata
 .netlify/
@@ -27,9 +31,18 @@ pnpm-debug.log*
 
 # Backups
 backups/
+choem-backup*.sql
+cho-em-backup-*.json
 *.dump
+*.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 
 # OS files
 .DS_Store

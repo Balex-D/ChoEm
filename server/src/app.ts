@@ -100,7 +100,7 @@ export function createApp(db: Database, c: Config) {
   app.use((_req, _res, next) =>
     next(new HttpError(404, "NOT_FOUND", "Không tìm thấy trang.")),
   );
-  const errors: ErrorRequestHandler = (error, req, res, _next) => {
+  const errors: ErrorRequestHandler = (error, _req, res, _next) => {
     if (error instanceof ZodError)
       return void res
         .status(400)
