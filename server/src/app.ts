@@ -46,7 +46,9 @@ export function createApp(db: Database, c: Config) {
           JSON.stringify({
             requestId,
             method: req.method,
-            path: req.path,
+            ...(typeof req.route?.path === "string"
+              ? { route: req.route.path }
+              : {}),
             status: res.statusCode,
           }),
         ),
